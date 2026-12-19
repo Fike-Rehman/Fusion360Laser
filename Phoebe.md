@@ -321,39 +321,12 @@ Mounting
 
 # Software Architecture
 
-Project Structure
+## Current source layout
 
-BirdHouse/
-
-    README.md
-
-    src/
-
-        main.py
-
-        parameters.py
-
-        geometry.py
-
-        material.py
-
-        roof.py
-
-        front.py
-
-        back.py
-
-        left_wall.py
-
-        right_wall.py
-
-        floor.py
-
-        joints.py
-
-        assembly.py
-
-        export.py
+- `Phoebe/Phoebe.py` generates the model and contains its dimensions.
+- `Phoebe/Phoebe.manifest` registers the script with Fusion.
+- `src/geometry/primitives.py` contains the geometry helpers used by the script.
+- `AGENTS.md` describes the repository workflow, including how to run the script from the checkout.
 
 ---
 

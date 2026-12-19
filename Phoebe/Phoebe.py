@@ -23,6 +23,7 @@ ENTRANCE_CENTER_ABOVE_FLOOR_MM = 150.0
 ENTRANCE_PLATE_WIDTH_MM = 50.0
 ENTRANCE_PLATE_HEIGHT_MM = 50.0
 ENTRANCE_PLATE_THICKNESS_MM = 3.0
+ENTRANCE_PLATE_CORNER_RADIUS_MM = 8.0
 
 ROOF_SLOPE_DEG = 12.0
 ROOF_THICKNESS_MM = 5.0
@@ -75,6 +76,11 @@ VENT_DIAMETER_MM = 15.875  # 5/8" drill bit.
 VENT_CENTER_BELOW_CEILING_MM = 15.0
 VENT_END_OFFSET_MM = 35.0  # From front/back edge of side board.
 
+DOOR_ARCH_WIDTH_MM = 80.0
+DOOR_ARCH_HEIGHT_MM = 125.0
+DOOR_ARCH_BAND_MM = 12.0
+DOOR_ARCH_THICKNESS_MM = 3.0
+
 def run(_context):
     """Entry point called by Fusion 360."""
     ui = None
@@ -110,7 +116,8 @@ def run(_context):
             if occurrence.component.name in (
                 "Floor", "Left Wall", "Right Wall",
                 "Back", "Front", "Interior Roof", "Entrance Plate", 
-                "Outer Roof", "Camera Cavity", "Floor Hinge Front", "Floor Hinge Rear"
+                "Outer Roof", "Camera Cavity", "Floor Hinge Front", "Floor Hinge Rear",
+                "Door Arch"
             ):
                 occurrence.deleteMe()
 
@@ -251,23 +258,31 @@ def run(_context):
             + ENTRANCE_PLATE_THICKNESS_MM / 2
         )
 
+        # Draw the plate flat in its local XY plane, then stand it
+        # against the front wall. Extrusion points outward.
         entrance_plate = create_panel(
             parent=root,
             name="Entrance Plate",
             width_mm=ENTRANCE_PLATE_WIDTH_MM,
-            depth_mm=ENTRANCE_PLATE_THICKNESS_MM,
-            height_mm=ENTRANCE_PLATE_HEIGHT_MM,
-            y_mm=plate_center_y_mm,
-            z_mm=entrance_center_z_mm - ENTRANCE_PLATE_HEIGHT_MM / 2,
+            depth_mm=ENTRANCE_PLATE_HEIGHT_MM,
+            height_mm=ENTRANCE_PLATE_THICKNESS_MM,
+            y_mm=-(
+                INTERIOR_DEPTH_MM / 2 + MATERIAL_THICKNESS_MM
+            ),
+            z_mm=entrance_center_z_mm,
+            rotation_x_deg=90,
+            front_corner_radius_mm=ENTRANCE_PLATE_CORNER_RADIUS_MM,
         )
 
-        cut_entrance_hole(
+        primitives.cut_circle_pattern(
             component=entrance_plate,
+            sketch_plane=entrance_plate.xYConstructionPlane,
+            centers_mm=[(0, 0, 0)],
             diameter_mm=ENTRANCE_DIAMETER_MM,
-            center_z_mm=ENTRANCE_PLATE_HEIGHT_MM / 2,
-            thickness_mm=ENTRANCE_PLATE_THICKNESS_MM,
+            reach_mm=ENTRANCE_PLATE_THICKNESS_MM + 1.0,
+            name="Entrance Plate Hole",
         )
-
+                
         roof_angle = math.radians(ROOF_SLOPE_DEG)
 
         body_depth_mm = (
@@ -461,6 +476,16 @@ def run(_context):
                     occurrence.transform2 = transform
                     break
 
+        door_arch = primitives.create_door_arch(
+            parent=root,
+            width_mm=DOOR_ARCH_WIDTH_MM,
+            height_mm=DOOR_ARCH_HEIGHT_MM,
+            band_mm=DOOR_ARCH_BAND_MM,
+            thickness_mm=DOOR_ARCH_THICKNESS_MM,
+            front_surface_y_mm=-(
+                INTERIOR_DEPTH_MM / 2 + MATERIAL_THICKNESS_MM
+            ),
+)           
         ui.messageBox(
             "Birdhouse body, entrance plate, both roofs, "
             "and camera cavity created successfully.\n"

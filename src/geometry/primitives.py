@@ -983,3 +983,106 @@ def create_floor_hinge(parent, name, x_mm, y_mm):
     sketch.isVisible = False
 
     return component
+
+def create_door_arch(
+    parent,
+    width_mm,
+    height_mm,
+    band_mm,
+    thickness_mm,
+    front_surface_y_mm,
+):
+    """Create an inverted-U trim piece on the front of the box.
+
+    Local sketch X = horizontal; Y = height above the box bottom.
+    Extrusion projects outward from the cedar front surface.
+    """
+    if not 0 < band_mm < width_mm / 2:
+        raise ValueError("Arch band must be less than half its width.")
+    if height_mm <= width_mm / 2:
+        raise ValueError("Arch height must allow straight vertical legs.")
+    if thickness_mm <= 0:
+        raise ValueError("Arch thickness must be positive.")
+
+    transform = adsk.core.Matrix3D.create()
+    transform.setToRotation(
+        math.pi / 2,
+        adsk.core.Vector3D.create(1, 0, 0),
+        adsk.core.Point3D.create(0, 0, 0),
+    )
+    transform.translation = adsk.core.Vector3D.create(
+        0, front_surface_y_mm / 10, 0
+    )
+
+    occurrence = parent.occurrences.addNewComponent(transform)
+    component = occurrence.component
+    component.name = "Door Arch"
+
+    sketch = component.sketches.add(component.xYConstructionPlane)
+    sketch.name = "Door Arch - Laser Outline"
+
+    # Sketch geometry uses centimeters.
+    outer_radius = width_mm / 20
+    inner_radius = (width_mm / 2 - band_mm) / 10
+    spring_height = (height_mm - width_mm / 2) / 10
+
+    def point(x, y):
+        return adsk.core.Point3D.create(x, y, 0)
+
+    lines = sketch.sketchCurves.sketchLines
+    arcs = sketch.sketchCurves.sketchArcs
+    center = point(0, spring_height)
+
+    # Both semicircles run from right to left over the top.
+    outer_arc = arcs.addByCenterStartSweep(
+        center,
+        point(outer_radius, spring_height),
+        math.pi,
+    )
+    inner_arc = arcs.addByCenterStartSweep(
+        center,
+        point(inner_radius, spring_height),
+        math.pi,
+    )
+
+    # Left leg and its short bottom edge.
+    outer_left = lines.addByTwoPoints(
+        outer_arc.endSketchPoint,
+        point(-outer_radius, 0),
+    )
+    left_foot = lines.addByTwoPoints(
+        outer_left.endSketchPoint,
+        point(-inner_radius, 0),
+    )
+    lines.addByTwoPoints(
+        left_foot.endSketchPoint,
+        inner_arc.endSketchPoint,
+    )
+
+    # Right leg and its short bottom edge.
+    inner_right = lines.addByTwoPoints(
+        inner_arc.startSketchPoint,
+        point(inner_radius, 0),
+    )
+    right_foot = lines.addByTwoPoints(
+        inner_right.endSketchPoint,
+        point(outer_radius, 0),
+    )
+    lines.addByTwoPoints(
+        right_foot.endSketchPoint,
+        outer_arc.startSketchPoint,
+    )
+
+    if sketch.profiles.count != 1:
+        raise RuntimeError("Door arch should form one closed profile.")
+
+    extrusion = component.features.extrudeFeatures.addSimple(
+        sketch.profiles.item(0),
+        adsk.core.ValueInput.createByString(f"{thickness_mm} mm"),
+        adsk.fusion.FeatureOperations.NewBodyFeatureOperation,
+    )
+    extrusion.name = "Door Arch Thickness"
+    extrusion.bodies.item(0).name = "Door Arch"
+    sketch.isVisible = False
+
+    return component
